@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+{% block title %}Pemetaan Isu — SanGeo{% endblock %}
+{% block page_icon %}<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>{% endblock %}
+{% block page_title %}Pemetaan Isu &amp; Media{% endblock %}
+{% block page_subtitle %}Visualisasi sebaran geografis per provinsi dan fokus pemberitaan 15 media teratas{% endblock %}
+{% block page_actions %}
+  <span class="pill-info">{{ "{:,}".format(jumlah_terfilter) }} berita · {{ prov_terpetakan }} provinsi</span>
+  <a href="/jelajah" class="btn btn-green">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    Jelajahi Berita
+  </a>
+{% endblock %}
+
+{% block isi %}
+<div class="callout callout-info">
+  <svg class="callout-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
+  </svg>
+  <div>
+    <strong>Cara Membaca Peta:</strong> Indeks keparahan dihitung secara otomatis dari indikator kata kunci pada teks berita.
+    Untuk menjaga akurasi perbandingan antarwilayah, nilai <em>% berita Kritis</em> dan <em>Indeks keparahan</em> ditampilkan bagi provinsi dengan minimal <strong>{{ minimum }} berita</strong>.
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2>Filter Peta &amp; Visualisasi</h2>
+      <p class="card-subtitle">Atur filter untuk melihat peta berdasarkan kategori, tingkat urgensi, tahun, atau jenis indikator warna.</p>
+    </div>
+    <span class="badge badge-neutral">{{ "{:,}".format(jumlah_terfilter) }} berita · {{ prov_terpetakan }} provinsi</span>
+  </div>
+
+  <form method="get" class="filter-form auto-filter-form" id="petaFilterForm">
+    <div class="field">
+      <label for="f-kat">Kategori Isu</label>
+      <select id="f-kat" name="kategori" onchange="this.form.submit()">
+        {% for o in pil.kategori %}<option {% if o == kat %}selected{% endif %}>{{ o }}</option>{% endfor %}
+      </select>
+      <span class="field-hint">Saring topik berita tertentu</span>
+    </div>
+
+    <div class="field">
+      <label for="f-urg">Urgensi</label>
+      <select id="f-urg" name="urgensi" onchange="this.form.submit()">
+        {% for o in pil.urgensi %}<option {% if o == urg %}selected{% endif %}>{{ o }}</option>{% endfor %}
+      </select>
+      <span class="field-hint">Hanya berlaku untuk jumlah berita</span>
+    </div>
+
+    <div class="field">
+      <label for="f-thn">Tahun</label>
+      <select id="f-thn" name="tahun" onchange="this.form.submit()">
+        {% for o in pil.tahun %}<option {% if o == thn %}selected{% endif %}>{{ o }}</option>{% endfor %}
+      </select>
+      <span class="field-hint">Periode waktu terbit berita</span>
+    </div>
+
+    <div class="field">
+      <label for="f-ukr">Indikator Warna Peta</label>
+      <select id="f-ukr" name="ukuran" onchange="this.form.submit()">
+        {% for k, v in daftar.items() %}<option value="{{ k }}" {% if k == ukuran %}selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select>
+      <span class="field-hint">Metrik yang mewarnai provinsi</span>
+    </div>
+
+    <div class="field">
+      <label for="f-prs">Tampilan Heatmap Media</label>
+      <select id="f-prs" name="persen" onchange="this.form.submit()">
+        <option value="1" {% if persen %}selected{% endif %}>Persentase (%)</option>
+        <option value="0" {% if not persen %}selected{% endif %}>Jumlah Berita</option>
+      </select>
+      <span class="field-hint">Proporsi vs angka absolut</span>
+    </div>
+
+    <div class="filter-actions">
+      <a href="/peta" class="btn btn-secondary">Reset</a>
+    </div>
+  </form>
+</section>
+
+<section class="card map-card" id="petaSection">
+  <div class="card-header">
+    <div>
+      <h2>Peta Sebaran Provinsi</h2>
+      <p class="card-subtitle">Lihat sebaran isu lingkungan di seluruh provinsi Indonesia — klik wilayah untuk membuka beritanya.</p>
+    </div>
+    <form method="get" class="map-inline-filter">
+      <input type="hidden" name="kategori" value="{{ kat }}">
+      <input type="hidden" name="urgensi" value="{{ urg }}">
+      <input type="hidden" name="tahun" value="{{ thn }}">
+      <input type="hidden" name="persen" value="{{ 1 if persen else 0 }}">
+      <span class="map-filter-dot"></span>
+      <select name="ukuran" aria-label="Pilih indikator peta" onchange="this.form.submit()">
+        {% for k, v in daftar.items() %}
+        <option value="{{ k }}" {% if k == ukuran %}selected{% endif %}>{{ v }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <div class="map3d-stage" id="mapStage">
+    <!-- Shared inner canvas so % coordinates match SVG coordinate space EXACTLY -->
+    <div class="map3d-canvas" id="mapCanvas">
+      <svg class="map3d-svg" viewBox="0 0 {{ peta_svg.width }} {{ peta_svg.height }}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Peta sebaran isu lingkungan 38 provinsi Indonesia">
+        <defs>
+          <filter id="mapGlow" x="-4%" y="-6%" width="108%" height="122%">
+            <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#1d63b8" flood-opacity="0.22"/>
+          </filter>
+          <g id="indoSilhouette">
+            {% for s in peta_svg.shapes %}
+            <path d="{{ s.d }}" fill-rule="evenodd"/>
+            {% endfor %}
+          </g>
+        </defs>
+
+        <!-- 3D extruded bevel stack -->
+        <use href="#indoSilhouette" transform="translate(0,18)" fill="#1d63b8" opacity="0.11"/>
+        <use href="#indoSilhouette" transform="translate(0,14)" fill="#2563eb" opacity="0.16"/>
+        <use href="#indoSilhouette" transform="translate(0,10)" fill="#0284c7" opacity="0.26"/>
+        <use href="#indoSilhouette" transform="translate(0,7)" fill="#0ea5e9" opacity="0.38"/>
+        <use href="#indoSilhouette" transform="translate(0,4)" fill="#38bdf8" opacity="0.58"/>
+
+        <!-- Main interactive province layer -->
+        <g filter="url(#mapGlow)">
+          {% for s in peta_svg.shapes %}
+          <path class="prov-path {% if s.is_top %}is-top{% endif %}"
+                d="{{ s.d }}"
+                fill="{{ s.fill }}"
+                fill-rule="evenodd"
+                data-nama="{{ s.nama }}"
+                data-val="{{ s.val_label }}"
+                data-val-short="{{ s.val_short }}"
+                data-cx="{{ s.cx_pct }}"
+                data-cy="{{ s.cy_pct }}"
+                data-jumlah="{{ '{:,}'.format(s.jumlah) }}"
+                data-kritis="{{ s.kritis }}"
+                data-indeks="{{ s.indeks }}"/>
+          {% endfor %}
+        </g>
+      </svg>
+
+      <!-- Interactive pin dots for EVERY province (aligned pixel-accurately to SVG) -->
+      {% for s in peta_svg.shapes %}
+      {% if s.valid %}
+      <span class="prov-dot {% if s.is_top %}is-top{% endif %}" style="left:{{ s.cx_pct }}%; top:{{ s.cy_pct }}%;" data-nama="{{ s.nama }}"></span>
+      {% endif %}
+      {% endfor %}
+
+      <!-- Floating callout cards: Top 1 per major island region -->
+      {% for c in peta_svg.callouts %}
+      <div class="map-pin-wrap" style="left:{{ c.left_pct }}%; top:{{ c.top_pct }}%;">
+        <span class="map-pin-dot {{ c.tone }}"></span>
+        <a class="map-callout {{ c.tone }}"
+           style="transform: translate({{ c.shift_x }}px, {{ c.shift_y }}px);"
+           href="{{ url_for('jelajah', provinsi=c.nama, kategori=kat if kat != 'Semua' else None, tahun=thn if thn != 'Semua' else None) }}">
+          <span class="mc-icon {{ c.tone }}">
+            {% if c.is_overall_top %}
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 2 15 9l7 .5-5.3 4.6L18.2 21 12 17.3 5.8 21l1.5-6.9L2 9.5 9 9Z"/></svg>
+            {% else %}
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            {% endif %}
+          </span>
+          <span class="mc-text">
+            <strong>{{ c.val_txt }}</strong>
+            <small>{{ c.nama }}</small>
+          </span>
+        </a>
+      </div>
+      {% endfor %}
+
+      <!-- Dynamic floating callout card for ANY hovered province -->
+      <div class="map-hover-card" id="mapTooltip" hidden></div>
+    </div>
+
+    <!-- Sleek floating legend bar -->
+    <div class="map3d-legend">
+      <span class="leg-val">{{ peta_svg.vmin_txt }}</span>
+      <span class="leg-bar" style="background: linear-gradient(90deg, {{ peta_svg.grad_css }});"></span>
+      <span class="leg-val">{{ peta_svg.vmax_txt }}</span>
+      <span class="leg-sep"></span>
+      <span class="leg-label">{{ daftar[ukuran] }}</span>
+    </div>
+  </div>
+
+  <div class="map-stats-strip" style="margin-top:14px; margin-bottom:0;">
+    <div class="map-stat">
+      <span>Provinsi Terdata</span>
+      <strong>{{ peta_stats.aktif }} <small>/ 38</small></strong>
+    </div>
+    <div class="map-stat">
+      <span>Tertinggi ({{ daftar[ukuran] }})</span>
+      <strong>{{ peta_stats.tertinggi_prov }} <small>· {{ peta_stats.tertinggi_val }}</small></strong>
+    </div>
+    <div class="map-stat">
+      <span>Rata-rata Nasional</span>
+      <strong>{{ peta_stats.rata_rata }}</strong>
+    </div>
+    <div class="map-stat">
+      <span>Tanpa Nilai (Abu-abu)</span>
+      <strong>{{ peta_stats.disamarkan }} <small>provinsi</small></strong>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2>10 Provinsi Teratas ({{ daftar[ukuran] }})</h2>
+      <p class="card-subtitle">Indeks keparahan dihitung dengan bobot: Rendah = 0, Sedang = 50, Kritis = 100.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    {% if top %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:52px;">Rank</th>
+          <th>Provinsi</th>
+          <th class="num">Jumlah Berita</th>
+          <th class="num">% Kritis</th>
+          <th class="num">Indeks Keparahan</th>
+          <th style="width:120px;">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in top %}
+        <tr>
+          <td><span class="rank-num {% if loop.index <= 3 %}top3{% endif %}">{{ loop.index }}</span></td>
+          <td><strong>{{ r[0] }}</strong></td>
+          <td class="num">{{ "{:,}".format(r[1]) }}</td>
+          <td class="num">{% if r[2] != '-' %}{{ r[2] }}%{% else %}-{% endif %}</td>
+          <td class="num"><strong>{{ r[3] }}</strong></td>
+          <td>
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('jelajah', provinsi=r[0], kategori=kat if kat != 'Semua' else None, tahun=thn if thn != 'Semua' else None) }}">Lihat Berita</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+      <strong>Tidak ada provinsi yang memenuhi kriteria.</strong>
+      Coba longgarkan filter atau ubah indikator warna peta ke <em>Jumlah berita</em>.
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<div class="exp-divider" id="heatmapMedia">
+  <div class="exp-divider-line"></div>
+  <div class="exp-divider-content">
+    <span class="exp-badge">Analisis Data Eksperimen</span>
+    <h2>Distribusi Topik pada Media Sumber</h2>
+    <p>Ringkasan eksploratif hasil pengelompokan otomatis dari 15 media dengan jumlah artikel terbanyak pada dataset eksperimen (menggunakan seluruh data, tidak mengikuti filter lokasi/tahun).</p>
+  </div>
+  <div class="exp-divider-line"></div>
+</div>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2>Sebaran Isu per Media (15 Media Teratas)</h2>
+      <p class="card-subtitle">
+        {% if persen %}
+          Menampilkan <strong>persentase (%)</strong> fokus kategori untuk masing-masing media (setiap baris berjumlah 100%). Klik sel untuk melihat beritanya.
+        {% else %}
+          Menampilkan <strong>jumlah absolut</strong> artikel yang diberitakan tiap media pada setiap kategori isu. Klik sel untuk melihat beritanya.
+        {% endif %}
+      </p>
+    </div>
+    <span class="cm-pill">{{ heatmap_media.media_count }} media teratas</span>
+  </div>
+  <div class="cm-grid-wrap">
+    <table class="cm-grid hm-grid">
+      <thead>
+        <tr>
+          <th></th>
+          {% for col in heatmap_media.cols %}
+          <th title="{{ col.full }}">{{ col.full }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in heatmap_media.rows %}
+        <tr>
+          <th>{{ row.media }}</th>
+          {% for c in row.cells %}
+          <td class="cm-cell hm-cell {{ c.cls }} {% if c.is_top %}hm-top{% endif %}"
+              title="{{ row.media }} · {{ c.col }}: {{ c.txt }}"
+              onclick="window.location.href='/jelajah?sumber={{ row.media|urlencode }}&amp;kategori={{ c.col|urlencode }}'">
+            {{ c.txt }}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="hm-legend-bar">
+    <span>Rendah</span>
+    <span class="hm-swatch hm-low"></span>
+    <span class="hm-swatch hm-mid"></span>
+    <span class="hm-swatch hm-mid-hi"></span>
+    <span class="hm-swatch hm-hi"></span>
+    <span>Tinggi</span>
+    <span class="hm-legend-note">· Baris = media sumber · Kolom = kategori isu</span>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const mapStage = document.getElementById('mapCanvas') || document.getElementById('mapStage');
+  const tooltip = document.getElementById('mapTooltip');
+  const katVal = {{ kat|tojson }};
+  const thnVal = {{ thn|tojson }};
+
+  document.querySelectorAll('.prov-path').forEach(path => {
+    path.addEventListener('mouseenter', () => {
+      const stageRect = mapStage.getBoundingClientRect();
+      tooltip.hidden = false;
+      tooltip.innerHTML =
+        '<div class="mhc-top">' +
+          '<span class="mhc-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>' +
+          '<div class="mhc-head">' +
+            '<strong>' + path.dataset.val + '</strong>' +
+            '<small>' + path.dataset.nama + '</small>' +
+          '</div>' +
+        '</div>' +
+        '<div class="mhc-meta">' +
+          '<span>Berita: <b>' + path.dataset.jumlah + '</b></span>' +
+          '<span>Kritis: <b>' + path.dataset.kritis + '</b></span>' +
+          '<span>Indeks: <b>' + path.dataset.indeks + '</b></span>' +
+        '</div>' +
+        '<div class="mhc-hint">Klik provinsi untuk buka berita &rarr;</div>';
+
+      // Position card cleanly anchored above that province's pin dot
+      const cx = (parseFloat(path.dataset.cx) / 100) * stageRect.width;
+      const cy = (parseFloat(path.dataset.cy) / 100) * stageRect.height;
+      const cw = tooltip.offsetWidth || 220;
+      const ch = tooltip.offsetHeight || 96;
+      let left = cx - cw / 2;
+      let top = cy - ch - 14;
+      if (left < 10) left = 10;
+      if (left + cw > stageRect.width - 10) left = stageRect.width - cw - 10;
+      if (top < 10) top = cy + 16;
+      tooltip.style.left = left + 'px';
+      tooltip.style.top = top + 'px';
+    });
+
+    path.addEventListener('mouseleave', () => {
+      tooltip.hidden = true;
+    });
+
+    path.addEventListener('click', () => {
+      const params = new URLSearchParams({provinsi: path.dataset.nama});
+      if (katVal && katVal !== 'Semua') params.set('kategori', katVal);
+      if (thnVal && thnVal !== 'Semua') params.set('tahun', thnVal);
+      window.location.href = '/jelajah?' + params.toString();
+    });
+  });
+</script>
+{% endblock %}

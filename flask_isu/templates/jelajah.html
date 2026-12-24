@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Jelajah Berita — SanGeo{% endblock %}
+{% block page_icon %}<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>{% endblock %}
+{% block page_title %}Jelajah &amp; Analisis Berita{% endblock %}
+{% block page_subtitle %}Saring artikel berdasarkan kategori, lokasi, media, atau kata kunci lalu klik baris untuk melihat ringkasan otomatis{% endblock %}
+{% block page_actions %}
+  <span class="pill-info">{{ "{:,}".format(total) }} hasil</span>
+  <a href="{{ url_for('unduh', **q) }}" class="btn btn-green">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+    Unduh CSV
+  </a>
+{% endblock %}
+
+{% block isi %}
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2>Filter Pencarian Berita</h2>
+      <p class="card-subtitle">Kombinasikan beberapa filter untuk menemukan berita spesifik. Gunakan tombol <strong>Unduh CSV</strong> untuk mengekspor hasil.</p>
+    </div>
+    {% if aktif > 0 %}
+    <span class="badge badge-sedang">{{ aktif }} filter aktif</span>
+    {% endif %}
+  </div>
+
+  <form method="get" class="filter-form auto-filter-form">
+    {% set label_map = {'kategori': 'Kategori Isu', 'sumber': 'Media Sumber', 'provinsi': 'Provinsi', 'urgensi': 'Tingkat Urgensi', 'tahun': 'Tahun'} %}
+    {% for n in ['kategori', 'sumber', 'provinsi', 'urgensi', 'tahun'] %}
+      {% set v = q.get(n) %}
+      <div class="field">
+        <label for="f-{{ n }}">{{ label_map[n] }}</label>
+        <select id="f-{{ n }}" name="{{ n }}" onchange="this.form.submit()">
+          {% for o in pil[n] %}
+          <option {% if o == v %}selected{% endif %}>{{ o }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    {% endfor %}
+
+    <div class="field">
+      <label for="f-cari">Kata Kunci</label>
+      <input id="f-cari" type="search" name="cari" placeholder="Ketik lalu tekan Enter..." value="{{ q.get('cari', '') }}">
+    </div>
+
+    <div class="filter-actions">
+      <a href="/jelajah" class="btn btn-secondary">Reset</a>
+    </div>
+  </form>
+</section>
+
+<div id="detail" class="detail-panel" hidden></div>
+
+<section class="card">
+  <div class="toolbar">
+    <div class="toolbar-info">
+      Menampilkan <strong>{{ "{:,}".format(mulai) }}–{{ "{:,}".format(akhir) }}</strong> dari <strong>{{ "{:,}".format(total) }}</strong> berita
+      <span style="color:var(--text-muted);"> · Klik salah satu baris untuk memuat ringkasan, aktor, &amp; angka dampak (NER).</span>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('unduh', **q) }}">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
+      </svg>
+      Unduh CSV
+    </a>
+  </div>
+
+  <div class="table-wrap">
+    {% if baris %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Cuplikan / Judul Berita</th>
+          <th>Kategori</th>
+          <th>Urgensi</th>
+          <th>Provinsi</th>
+          <th>Media</th>
+          <th>Tanggal</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in baris %}
+        <tr class="klik" data-id="{{ r.id }}" title="Klik untuk melihat rincian berita">
+          <td class="cell-title">{{ r.judul }}{% if r.judul|length >= 120 %}…{% endif %}</td>
+          <td><span class="badge badge-neutral">{{ r.label }}</span></td>
+          <td>
+            <span class="badge badge-{{ r.urgensi|lower }}">{{ r.urgensi }}</span>
+          </td>
+          <td>{{ r.provinsi or '-' }}</td>
+          <td>{{ r.sumber }}</td>
+          <td style="white-space:nowrap;">{{ r.tanggal[:10] if r.tanggal else '-' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+      <strong>Tidak ada berita yang cocok dengan filter Anda.</strong>
+      Coba hapus kata kunci atau ubah pilihan filter ke <em>Semua</em>.
+    </div>
+    {% endif %}
+  </div>
+
+  {% if total > 0 %}
+  <div class="pagination">
+    <div>Halaman <strong>{{ hal }}</strong> dari <strong>{{ total_hal }}</strong></div>
+    <div class="pagination-controls">
+      {% if hal > 1 %}
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('jelajah', hal=hal-1, **q) }}">&laquo; Sebelumnya</a>
+      {% endif %}
+      {% if hal < total_hal %}
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('jelajah', hal=hal+1, **q) }}">Berikutnya &raquo;</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const box = document.getElementById('detail');
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = text;
+  return node;
+}
+
+document.querySelectorAll('.klik').forEach(tr => tr.onclick = async () => {
+  document.querySelectorAll('.klik.selected-row').forEach(r => r.classList.remove('selected-row'));
+  tr.classList.add('selected-row');
+
+  box.hidden = false;
+  box.innerHTML =
+    '<div class="skel skel-title" style="width:40%"></div>' +
+    '<div class="skel skel-bar" style="height:48px;margin-top:12px"></div>' +
+    '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px">' +
+      '<div class="skel" style="height:42px"></div>' +
+      '<div class="skel" style="height:42px"></div>' +
+      '<div class="skel" style="height:42px"></div>' +
+      '<div class="skel" style="height:42px"></div>' +
+    '</div>';
+  box.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+
+  try {
+    const res = await fetch('/detail/' + tr.dataset.id);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    box.textContent = '';
+
+    const head = el('div', 'detail-header');
+    const titleWrap = el('div');
+    titleWrap.append(el('h3', '', 'Rincian Berita #' + tr.dataset.id));
+    const closeBtn = el('button', 'btn btn-secondary btn-sm', 'Tutup');
+    closeBtn.type = 'button';
+    closeBtn.onclick = () => { box.hidden = true; tr.classList.remove('selected-row'); };
+    head.append(titleWrap, closeBtn);
+    box.append(head);
+
+    const summary = el('div', 'detail-summary');
+    summary.append(el('strong', '', 'Ringkasan Otomatis (3 Kalimat Penting)'));
+    summary.append(el('span', '', d.ringkasan || 'Tidak tersedia'));
+    box.append(summary);
+
+    const grid = el('div', 'detail-meta-grid');
+    const items = [
+      ['Kategori Isu', d.label],
+      ['Tingkat Urgensi', d.urgensi],
+      ['Media Sumber', d.media],
+      ['Tanggal Terbit / Arsip', d.tanggal],
+      ['Perkiraan Tanggal Kejadian', d.kejadian],
+      ['Lokasi Terdeteksi', d.lokasi],
+      ['Aktor / Instansi (NER)', d.aktor],
+      ['Angka Dampak', d.dampak],
+    ];
+    for (const [label, val] of items) {
+      const card = el('div', 'detail-meta-item');
+      card.append(el('span', '', label), el('strong', '', val || '-'));
+      grid.append(card);
+    }
+    box.append(grid);
+
+    if (/^https?:/.test(d.url || '')) {
+      const foot = el('div', 'detail-footer');
+      const a = el('a', 'btn btn-primary btn-sm', 'Buka Berita Asli');
+      a.href = d.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      foot.append(a);
+      box.append(foot);
+    }
+  } catch (e) {
+    box.textContent = '';
+    box.append(el('strong', '', 'Gagal memuat rincian berita. '));
+    box.append(el('span', '', 'Periksa log pada terminal Flask untuk detail kesalahan.'));
+  }
+});
+</script>
+{% endblock %}

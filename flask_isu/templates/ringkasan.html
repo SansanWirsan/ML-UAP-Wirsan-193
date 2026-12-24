@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% block title %}Ringkasan — SanGeo{% endblock %}
+{% block page_title %}Ringkasan{% endblock %}
+{% block page_subtitle %}Gambaran umum berita isu lingkungan Indonesia ({{ insight.rentang_tahun }}){% endblock %}
+{% block page_actions %}
+  <span class="pill-info">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    {{ insight.rentang_tahun }}
+  </span>
+  <a href="/unduh" class="btn btn-green">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+    Unduh Laporan CSV
+  </a>
+{% endblock %}
+
+{% block isi %}
+<!-- Top 3 KPI Row (matching reference layout) -->
+<div class="kpi-grid-3">
+  <div class="kpi-card">
+    <div class="kpi-icon-round" aria-hidden="true">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-label">Total Berita</div>
+      <div class="kpi-value-row">
+        <div class="kpi-value">{{ "{:,}".format(total) }}</div>
+        <span class="kpi-delta up">{{ kategori_count }} kategori</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-icon-round" aria-hidden="true">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-label">Media Sumber</div>
+      <div class="kpi-value-row">
+        <div class="kpi-value">{{ "{:,}".format(sumber) }}</div>
+        <span class="kpi-delta info">aktif</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-icon-round danger" aria-hidden="true">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-label">Berita Urgensi Kritis</div>
+      <div class="kpi-value-row">
+        <div class="kpi-value">{{ "{:,}".format(insight.kritis) }}</div>
+        <span class="kpi-delta down">{{ insight.persen_kritis }}%</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Main Bento Grid (60/40 split like reference) -->
+<div class="bento-main">
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2>Tren Pemberitaan per Tahun</h2>
+        <p class="card-subtitle">Aktivitas pemberitaan tiap kategori dari tahun ke tahun.</p>
+      </div>
+      <a href="/jelajah" class="btn btn-secondary btn-sm">Lihat Data</a>
+    </div>
+
+    <div class="inline-stat-row">
+      <div class="inline-stat-left">
+        <div class="kpi-icon-round" style="width:42px;height:42px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
+        <div>
+          <span>Isu Terbanyak: {{ insight.kategori_teratas }}</span>
+          <strong>{{ "{:,}".format(insight.jumlah_teratas) }} <small style="font-size:13px;font-weight:700;color:var(--green);">({{ insight.persen_teratas }}%)</small></strong>
+        </div>
+      </div>
+      <div class="inline-stat-right">
+        <span style="color:var(--green);">Bertanggal: {{ "{:,}".format(insight.jumlah_bertanggal) }}</span>
+      </div>
+    </div>
+
+    <div class="chart-canvas-wrap" style="height:290px;">
+      <canvas id="chartTren"></canvas>
+    </div>
+  </section>
+
+  <div class="bento-right">
+    <a href="/peta" class="spotlight-card spotlight-map-card">
+      <svg class="spotlight-map-svg" viewBox="0 0 {{ mini_peta.w }} {{ mini_peta.h }}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <path d="{{ mini_peta.d }}" fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.45)" stroke-width="0.9" fill-rule="evenodd"/>
+        {% for pin in mini_peta.pins %}
+        <g class="mini-radar-pin" style="transform-origin:{{ pin.x }}px {{ pin.y }}px;">
+          <circle cx="{{ pin.x }}" cy="{{ pin.y }}" r="9" fill="none" stroke="#4ade80" stroke-width="1.6" opacity="0.65" class="mini-radar-ring" style="animation-delay:{{ pin.delay }}s;"/>
+          <circle cx="{{ pin.x }}" cy="{{ pin.y }}" r="3.4" fill="#4ade80" stroke="#ffffff" stroke-width="1.2"/>
+        </g>
+        {% endfor %}
+      </svg>
+      <div class="spotlight-content">
+        <h3>Jelajahi Peta Isu Indonesia</h3>
+        <p>Pantau sebaran berita di 38 provinsi, indeks keparahan, dan fokus topik dari 15 media teratas.</p>
+      </div>
+      <div class="spotlight-actions">
+        <span class="btn btn-green btn-sm">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
+          Buka Peta Isu
+        </span>
+        <span class="spotlight-pill">38 Provinsi &rarr;</span>
+      </div>
+    </a>
+
+    <section class="card">
+      <div class="card-header" style="margin-bottom:4px;">
+        <div>
+          <h2>Cakupan Lokasi Berita</h2>
+          <p class="card-subtitle">Persentase artikel yang berhasil dipetakan ke provinsi.</p>
+        </div>
+        <span class="cm-pill">{{ "{:,}".format(total) }} total</span>
+      </div>
+      <div class="sl-gauge-wrap">
+        <svg class="sl-gauge-svg" viewBox="0 0 300 172" data-target="{{ gauge_svg.persen }}" data-cx="150" data-cy="148" role="img" aria-label="Cakupan lokasi berita {{ gauge_svg.persen }}%">
+          <defs>
+            <linearGradient id="slGaugeGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#8b84ff"/>
+              <stop offset="55%" stop-color="#4f46e5"/>
+              <stop offset="100%" stop-color="#3730a3"/>
+            </linearGradient>
+          </defs>
+          <path d="{{ gauge_svg.track_d }}" pathLength="100" fill="none" stroke="#eef1ff" stroke-width="34" stroke-linecap="butt"/>
+          <path class="gauge-arc" d="{{ gauge_svg.track_d }}" pathLength="100" fill="none" stroke="url(#slGaugeGrad)" stroke-width="34" stroke-linecap="butt" stroke-dasharray="100" stroke-dashoffset="100"/>
+          <line class="gauge-needle" x1="62" y1="148" x2="14" y2="148" stroke="#4338ca" stroke-width="3.2" stroke-linecap="round" transform="rotate(0 150 148)"/>
+          <text class="sl-gauge-val" x="150" y="128" text-anchor="middle">0.0%</text>
+          <text class="sl-gauge-delta" x="150" y="152" text-anchor="middle">&uarr; {{ "{:,}".format(insight.berlokasi) }} terpetakan</text>
+        </svg>
+      </div>
+      <div class="gauge-footer">
+        <span>Terpetakan:<strong>{{ "{:,}".format(insight.berlokasi) }}</strong></span>
+        <span>Tanpa lokasi:<strong>{{ "{:,}".format(insight.belum_berlokasi) }}</strong></span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Supporting Charts -->
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2>Distribusi Berita per Kategori</h2>
+        <p class="card-subtitle">Proporsi volume artikel pada masing-masing isu lingkungan.</p>
+      </div>
+    </div>
+    <div class="chart-canvas-wrap donut-wrap" style="height:245px;">
+      <canvas id="chartDonut"></canvas>
+      <div class="donut-center-label">
+        <strong>{{ "{:,}".format(total) }}</strong>
+        <span>berita</span>
+      </div>
+    </div>
+    <div class="donut-legend">
+      {% for item in donut_items %}
+      <span class="donut-pill">
+        <span class="donut-swatch" style="background:{{ item.warna }};"></span>
+        <span>{{ item.nama }}</span>
+        <b>{{ item.persen }}%</b>
+      </span>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2>Tingkat Urgensi per Kategori</h2>
+        <p class="card-subtitle">Proporsi Kritis, Sedang, dan Rendah berdasarkan kata kunci krisis.</p>
+      </div>
+    </div>
+    <div class="chart-canvas-wrap" style="height:310px;">
+      <canvas id="chartUrgensi"></canvas>
+    </div>
+  </section>
+</div>
+
+<!-- Feature Guide -->
+<div class="grid-feature">
+  <a href="/peta" class="feature-card">
+    <div class="fc-head">
+      <div class="fc-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/></svg>
+      </div>
+      <strong>Pemetaan Isu</strong>
+    </div>
+    <p>Peta choropleth interaktif 38 provinsi dan heatmap fokus isu per media.</p>
+    <span class="fc-link">Buka Peta &rarr;</span>
+  </a>
+
+  <a href="/jelajah" class="feature-card">
+    <div class="fc-head">
+      <div class="fc-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      </div>
+      <strong>Jelajah Berita</strong>
+    </div>
+    <p>Filter artikel, klik untuk ringkasan otomatis, aktor/NER, dan unduh CSV.</p>
+    <span class="fc-link">Cari Berita &rarr;</span>
+  </a>
+
+  <a href="/model" class="feature-card">
+    <div class="fc-head">
+      <div class="fc-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      </div>
+      <strong>Model &amp; Uji AI</strong>
+    </div>
+    <p>Evaluasi akurasi BiLSTM vs IndoBERT dan uji klasifikasi teks baru.</p>
+    <span class="fc-link">Uji Model &rarr;</span>
+  </a>
+
+  <a href="/jelajah?urgensi=Kritis" class="feature-card">
+    <div class="fc-head">
+      <div class="fc-icon" style="background:var(--danger-bg); color:var(--danger);">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/></svg>
+      </div>
+      <strong>Berita Kritis</strong>
+    </div>
+    <p>Langsung saring berita berindikator krisis untuk pemeriksaan cepat.</p>
+    <span class="fc-link" style="color:var(--danger);">Lihat Kritis &rarr;</span>
+  </a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const RINGKASAN_DATA = {{ chart_ringkasan|tojson }};
+
+  // 1. Line / Spline Area Chart (Tren Pemberitaan per Tahun)
+  renderChartJS('chartTren', {
+    type: 'line',
+    data: RINGKASAN_DATA.tren,
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: chartAnim('line', false),
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'top',
+          align: 'end',
+          labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 14, font: { size: 11.5, weight: '600' } }
+        },
+        tooltip: {
+          backgroundColor: '#16192c',
+          titleColor: '#fff',
+          bodyColor: '#e2e8f0',
+          borderColor: '#4f46e5',
+          borderWidth: 1,
+          padding: 10,
+          cornerRadius: 10,
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, border: { color: '#e5e9f2' } },
+        y: { beginAtZero: true, grid: { color: '#eef1f7' }, border: { display: false } }
+      }
+    }
+  });
+
+  // 2. Doughnut Chart (Distribusi Berita per Kategori)
+  renderChartJS('chartDonut', {
+    type: 'doughnut',
+    data: {
+      labels: RINGKASAN_DATA.donut.labels,
+      datasets: [{
+        data: RINGKASAN_DATA.donut.values,
+        backgroundColor: RINGKASAN_DATA.donut.colors,
+        borderColor: '#ffffff',
+        borderWidth: 4,
+        hoverOffset: 8,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '68%',
+      animation: chartAnim('doughnut', false),
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#16192c',
+          borderColor: '#4f46e5',
+          borderWidth: 1,
+          padding: 10,
+          cornerRadius: 10,
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${ctx.raw.toLocaleString('en-US')} berita`
+          }
+        }
+      }
+    }
+  });
+
+  // 3. Vertical Grouped Bar Chart (Tingkat Urgensi per Kategori)
+  renderChartJS('chartUrgensi', {
+    type: 'bar',
+    data: {
+      labels: RINGKASAN_DATA.urgensi.labels.map(l => l.split(' ')),
+      datasets: RINGKASAN_DATA.urgensi.datasets,
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: chartAnim('bar', false),
+      plugins: {
+        legend: {
+          position: 'top',
+          align: 'end',
+          labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 9, padding: 14, font: { size: 12, weight: '600' } }
+        },
+        tooltip: {
+          backgroundColor: '#16192c',
+          borderColor: '#4f46e5',
+          borderWidth: 1,
+          padding: 10,
+          cornerRadius: 10,
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, border: { color: '#e5e9f2' }, ticks: { font: { size: 11 } } },
+        y: { beginAtZero: true, grid: { color: '#eef1f7' }, border: { display: false } }
+      }
+    }
+  });
+</script>
+{% endblock %}

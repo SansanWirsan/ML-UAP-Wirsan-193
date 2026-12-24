@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Environment & IDE
+.env
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Large ML model checkpoints & dataset (melebihi batas 100 MB GitHub)
+# Simpan secara eksternal (Google Drive / GitHub Releases / Git LFS)
+flask_isu/data/IndoBERT.pt
+flask_isu/data/BiLSTM.pt
+flask_isu/data/berita_berlabel.csv
+flask_isu/data/tanggal.csv
+flask_isu/data/dashboard_tambahan.csv

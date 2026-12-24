@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}SanGeo — Peta Isu Lingkungan ID{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="/plotly.js"></script>
+</head>
+<body>
+<div class="nav-progress" id="navProgress" aria-hidden="true"></div>
+<div class="app-shell">
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+          <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <strong>SanGeo</strong>
+        <span>Peta Isu Lingkungan ID</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section-label">Menu</div>
+    <nav class="sidebar-nav" id="sidebarNav" aria-label="Navigasi utama">
+      <div class="nav-glider" id="navGlider" aria-hidden="true"></div>
+
+      <a href="/" class="nav-item {% if request.endpoint == 'ringkasan' %}active{% endif %}">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+        <span class="nav-copy">
+          <span class="nav-title">Ringkasan</span>
+        </span>
+      </a>
+
+      <a href="/peta" class="nav-item {% if request.endpoint == 'peta' %}active{% endif %}">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/>
+          <line x1="9" x2="9" y1="3" y2="18"/>
+          <line x1="15" x2="15" y1="6" y2="21"/>
+        </svg>
+        <span class="nav-copy">
+          <span class="nav-title">Pemetaan Isu</span>
+        </span>
+      </a>
+
+      <a href="/jelajah" class="nav-item {% if request.endpoint == 'jelajah' %}active{% endif %}">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/>
+          <path d="m21 21-4.3-4.3"/>
+        </svg>
+        <span class="nav-copy">
+          <span class="nav-title">Jelajah Berita</span>
+        </span>
+      </a>
+
+      <a href="/model" class="nav-item {% if request.endpoint == 'model' %}active{% endif %}">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"/>
+          <line x1="12" y1="20" x2="12" y2="4"/>
+          <line x1="6" y1="20" x2="6" y2="14"/>
+        </svg>
+        <span class="nav-copy">
+          <span class="nav-title">Model &amp; Uji</span>
+        </span>
+      </a>
+    </nav>
+
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-section-label">Pintasan</div>
+    <div class="shortcut-list">
+      <a href="/jelajah?urgensi=Kritis" class="shortcut-item">
+        <span class="shortcut-dot red">!</span>
+        <span>Berita Kritis</span>
+      </a>
+      <a href="/peta?ukuran=indeks#petaSection" class="shortcut-item">
+        <span class="shortcut-dot indigo">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>
+        </span>
+        <span>Peta Keparahan</span>
+      </a>
+      <a href="/peta#heatmapMedia" class="shortcut-item">
+        <span class="shortcut-dot blue">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        </span>
+        <span>Heatmap Media</span>
+      </a>
+      <a href="/model#ujiKlasifikasi" class="shortcut-item">
+        <span class="shortcut-dot green">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+        </span>
+        <span>Uji Klasifikasi</span>
+      </a>
+      <a href="/model#evaluasiModel" class="shortcut-item">
+        <span class="shortcut-dot amber">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg>
+        </span>
+        <span>Evaluasi Model</span>
+      </a>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-legend">
+        <div class="sidebar-legend-title">Tingkat Urgensi</div>
+        <div class="legend-row">
+          <span class="legend-dot kritis"></span>
+          <span><strong>Kritis</strong> — Banyak kata krisis</span>
+        </div>
+        <div class="legend-row">
+          <span class="legend-dot sedang"></span>
+          <span><strong>Sedang</strong> — Dampak awal</span>
+        </div>
+        <div class="legend-row">
+          <span class="legend-dot rendah"></span>
+          <span><strong>Rendah</strong> — Edukasi / ringan</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="content-wrap page-enter" id="pageWrap">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle" id="menuToggle" type="button" aria-label="Buka menu navigasi">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <line x1="3" y1="12" x2="21" y2="12"/>
+            <line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+        <form class="global-search" action="/jelajah" method="get">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input type="search" name="cari" placeholder="Cari berita isu lingkungan..." value="{{ request.args.get('cari', '') }}">
+        </form>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-stat">
+          <span>Model Aktif</span>
+          <strong class="live-status"><span class="live-dot" aria-hidden="true"></span>BiLSTM &amp; IndoBERT</strong>
+        </div>
+        <div class="topbar-profile">
+          <div class="avatar-circle">U</div>
+          <span>Hi, User</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="page-header-row">
+      <div class="page-title-group">
+        <div class="page-title-icon" aria-hidden="true">
+          {% block page_icon %}
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+          </svg>
+          {% endblock %}
+        </div>
+        <div>
+          <h1 data-typewriter="title">{% block page_title %}Ringkasan{% endblock %}</h1>
+          <p data-typewriter="subtitle">{% block page_subtitle %}Analisis berita isu lingkungan Indonesia berbasis Machine Learning{% endblock %}</p>
+        </div>
+      </div>
+      <div class="page-actions">
+        {% block page_actions %}
+        <a href="/unduh" class="btn btn-green">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+          Unduh Laporan CSV
+        </a>
+        {% endblock %}
+      </div>
+    </div>
+
+    <main class="page-container">
+      {% block isi %}{% endblock %}
+    </main>
+
+    <footer class="page-footer">
+      <span>SanGeo · Peta Isu Lingkungan ID</span>
+      <span>Kategori &amp; urgensi dihasilkan otomatis dari teks berita</span>
+    </footer>
+  </div>
+</div>
+
+<script>
+  // ===== Mobile Drawer =====
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('sidebarOverlay');
+  const menuToggle = document.getElementById('menuToggle');
+  function toggleSidebar(open) {
+    if (!sidebar || !overlay) return;
+    sidebar.classList.toggle('open', open);
+    overlay.classList.toggle('open', open);
+  }
+  if (menuToggle) menuToggle.addEventListener('click', () => toggleSidebar(!sidebar.classList.contains('open')));
+  if (overlay) overlay.addEventListener('click', () => toggleSidebar(false));
+
+  // ===== 1. Universal Chart.js Animation Helper =====
+  window.__charts = window.__charts || {};
+  function chartAnim(type, isHoriz) {
+    if (type === 'doughnut' || type === 'pie') {
+      return {
+        animateRotate: true,
+        animateScale: true,
+        duration: 1300,
+        easing: 'easeOutQuart',
+      };
+    }
+    if (type === 'line') {
+      return {
+        duration: 920,
+        easing: 'easeOutCubic',
+        delay: ctx => (ctx.type === 'data' && ctx.mode === 'default') ? ctx.dataIndex * 115 : 0,
+        y: {
+          from: ctx => (ctx.chart && ctx.chart.scales && ctx.chart.scales.y)
+            ? ctx.chart.scales.y.getPixelForValue(0)
+            : 0,
+        },
+      };
+    }
+    if (isHoriz) {
+      return {
+        duration: 1100,
+        easing: 'easeOutQuart',
+        delay: ctx => (ctx.type === 'data' && ctx.mode === 'default') ? ctx.dataIndex * 55 : 0,
+        x: {
+          from: ctx => (ctx.chart && ctx.chart.scales && ctx.chart.scales.x)
+            ? ctx.chart.scales.x.getPixelForValue(0)
+            : 0,
+        },
+      };
+    }
+    // Vertical bar chart
+    return {
+      duration: 1100,
+      easing: 'easeOutQuart',
+      delay: ctx => (ctx.type === 'data' && ctx.mode === 'default') ? ctx.dataIndex * 110 : 0,
+      y: {
+        from: ctx => (ctx.chart && ctx.chart.scales && ctx.chart.scales.y)
+          ? ctx.chart.scales.y.getPixelForValue(0)
+          : 0,
+      },
+    };
+  }
+
+  // ===== Scroll-Triggered Viewport Observer =====
+  function onEnterView(el, callback, threshold) {
+    if (!el || !el.isConnected) return;
+    if (!('IntersectionObserver' in window)) {
+      callback();
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    // Already visibly in viewport on page load: play right after pageEnter beat
+    if (rect.top < vh - 24 && rect.bottom > 24) {
+      setTimeout(() => { if (el.isConnected) callback(); }, 140);
+      return;
+    }
+    let fired = false;
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (fired || !entry.isIntersecting) return;
+        fired = true;
+        obs.disconnect();
+        if (el.isConnected) callback();
+      });
+    }, { threshold: threshold || 0.22, rootMargin: '0px 0px -36px 0px' });
+    obs.observe(el);
+  }
+
+  function renderChartJS(canvasId, config, immediate) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || typeof Chart === 'undefined') return null;
+    const run = () => {
+      if (!canvas.isConnected) return;
+      if (window.__charts[canvasId]) {
+        window.__charts[canvasId].destroy();
+        delete window.__charts[canvasId];
+      }
+      Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+      Chart.defaults.color = '#5a607f';
+      window.__charts[canvasId] = new Chart(canvas, config);
+    };
+    if (immediate) {
+      run();
+    } else {
+      onEnterView(canvas, run, 0.22);
+    }
+    return canvas;
+  }
+
+  // ===== 2. Sliding Nav Glider =====
+  const navEl = document.getElementById('sidebarNav');
+  const glider = document.getElementById('navGlider');
+  function moveGlider(target, instant) {
+    if (!navEl || !glider || !target) return;
+    if (instant) glider.style.transition = 'none';
+    glider.style.height = target.offsetHeight + 'px';
+    glider.style.transform = `translateY(${target.offsetTop}px)`;
+    glider.style.opacity = '1';
+    if (instant) {
+      requestAnimationFrame(() => { glider.style.transition = ''; });
+    }
+  }
+  const activeNav = navEl ? navEl.querySelector('.nav-item.active') : null;
+  if (activeNav) {
+    // Animate from previous page's active nav position if available
+    const prevTop = sessionStorage.getItem('sangeo_glider_top');
+    const prevH = sessionStorage.getItem('sangeo_glider_h');
+    if (prevTop !== null && prevH !== null && glider) {
+      glider.style.transition = 'none';
+      glider.style.height = prevH + 'px';
+      glider.style.transform = `translateY(${prevTop}px)`;
+      glider.style.opacity = '1';
+      requestAnimationFrame(() => {
+        glider.style.transition = '';
+        requestAnimationFrame(() => moveGlider(activeNav, false));
+      });
+    } else {
+      moveGlider(activeNav, true);
+    }
+    sessionStorage.setItem('sangeo_glider_top', activeNav.offsetTop);
+    sessionStorage.setItem('sangeo_glider_h', activeNav.offsetHeight);
+    window.addEventListener('resize', () => moveGlider(activeNav, true));
+  }
+
+  // ===== 3. Top Progress Bar & Page Transition (190ms) =====
+  const navProg = document.getElementById('navProgress');
+  const pageWrap = document.getElementById('pageWrap');
+  function startProgress() {
+    if (!navProg) return;
+    navProg.classList.add('active');
+    navProg.style.width = '38%';
+    setTimeout(() => { if (navProg.isConnected) navProg.style.width = '82%'; }, 140);
+  }
+  // Finish top progress bar smoothly on page load
+  if (navProg) {
+    navProg.classList.add('active');
+    navProg.style.width = '100%';
+    setTimeout(() => {
+      if (!navProg.isConnected) return;
+      navProg.style.opacity = '0';
+      setTimeout(() => { if (navProg.isConnected) navProg.style.width = '0'; }, 240);
+    }, 180);
+  }
+
+  document.querySelectorAll('a[href]').forEach(a => {
+    const href = a.getAttribute('href') || '';
+    if (!href.startsWith('/') || href.startsWith('/unduh') || href.startsWith('#') || a.target) return;
+    a.addEventListener('click', e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      const targetUrl = new URL(href, window.location.origin);
+      // Same-page hash link: let smooth scroll handle it
+      if (targetUrl.pathname === window.location.pathname && targetUrl.search === window.location.search && targetUrl.hash) {
+        return;
+      }
+      e.preventDefault();
+      if (a.classList.contains('nav-item') && navEl && glider) {
+        sessionStorage.setItem('sangeo_glider_top', activeNav ? activeNav.offsetTop : a.offsetTop);
+        sessionStorage.setItem('sangeo_glider_h', activeNav ? activeNav.offsetHeight : a.offsetHeight);
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        a.classList.add('active');
+        moveGlider(a, false);
+      }
+      startProgress();
+      if (pageWrap) pageWrap.classList.add('page-leave');
+      setTimeout(() => { window.location.href = href; }, 190);
+    });
+  });
+
+  document.querySelectorAll('form').forEach(form => {
+    form.addEventListener('submit', () => {
+      startProgress();
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn && form.method.toLowerCase() === 'post') {
+        submitBtn.classList.add('btn-loading');
+        submitBtn.innerHTML = '<span class="btn-spinner"></span><span>Memproses...</span>';
+        const skel = document.getElementById('predSkeleton');
+        if (skel) skel.hidden = false;
+      }
+    });
+  });
+
+  // ===== 4. Typewriter Effect (isConnected safe) =====
+  function runTypewriter(el, speed) {
+    if (!el || !el.isConnected) return;
+    const text = (el.textContent || '').trim();
+    if (!text) return;
+    el.setAttribute('aria-label', text);
+    el.textContent = '';
+    const textNode = document.createTextNode('');
+    const cursor = document.createElement('span');
+    cursor.className = 'tw-cursor';
+    cursor.setAttribute('aria-hidden', 'true');
+    el.appendChild(textNode);
+    el.appendChild(cursor);
+    let idx = 0;
+    function typeNext() {
+      if (!el.isConnected) return;
+      if (idx < text.length) {
+        textNode.nodeValue += text.charAt(idx++);
+        setTimeout(typeNext, speed);
+      } else {
+        setTimeout(() => { if (cursor.isConnected) cursor.remove(); }, 520);
+      }
+    }
+    typeNext();
+  }
+  document.querySelectorAll('[data-typewriter="title"]').forEach(el => runTypewriter(el, 38));
+  document.querySelectorAll('[data-typewriter="subtitle"]').forEach(el => {
+    setTimeout(() => runTypewriter(el, 11), 160);
+  });
+
+  // ===== 5. KPI Count-Up (1200–1350ms, easeOut, stagger i*80ms + glow) =====
+  function animateCount(el, index) {
+    if (!el || !el.isConnected) return;
+    const raw = (el.textContent || '').trim();
+    const m = raw.match(/^([\d,]+(?:\.\d+)?)(%?)$/);
+    if (!m) return;
+    const numStr = m[1].replace(/,/g, '');
+    const target = parseFloat(numStr);
+    if (!isFinite(target) || target <= 0) return;
+    const hasDecimal = numStr.includes('.');
+    const decimals = hasDecimal ? numStr.split('.')[1].length : 0;
+    const suffix = m[2] || '';
+    const duration = 1200 + Math.min(index * 45, 150);
+    const delay = index * 80;
+    el.textContent = (0).toLocaleString('en-US', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    }) + suffix;
+
+    setTimeout(() => {
+      if (!el.isConnected) return;
+      const start = performance.now();
+      function step(now) {
+        if (!el.isConnected) return;
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3.5);
+        const cur = target * eased;
+        el.textContent = cur.toLocaleString('en-US', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals,
+        }) + suffix;
+        if (t < 1) {
+          requestAnimationFrame(step);
+        } else {
+          el.textContent = raw;
+          const card = el.closest('.kpi-card');
+          if (card) {
+            card.classList.add('kpi-glow');
+            setTimeout(() => { if (card.isConnected) card.classList.remove('kpi-glow'); }, 700);
+          }
+        }
+      }
+      requestAnimationFrame(step);
+    }, delay);
+  }
+  document.querySelectorAll('.kpi-value').forEach((el, i) => animateCount(el, i));
+
+  // ===== 6. Synchronized Semi-Circle Gauge SVG (scroll-triggered) =====
+  document.querySelectorAll('.sl-gauge-svg[data-target]').forEach(svg => {
+    const targetPct = Math.max(0, Math.min(100, parseFloat(svg.dataset.target) || 0));
+    const arc = svg.querySelector('.gauge-arc');
+    const needle = svg.querySelector('.gauge-needle');
+    const label = svg.querySelector('.sl-gauge-val');
+    if (!arc || !needle || !label) return;
+    const cx = parseFloat(svg.dataset.cx || 150);
+    const cy = parseFloat(svg.dataset.cy || 148);
+    const duration = 1450;
+    onEnterView(svg, () => {
+      const start = performance.now();
+      function tick(now) {
+        if (!svg.isConnected) return;
+        const t = Math.min(1, (now - start) / duration);
+        const eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+        const curPct = targetPct * eased;
+        const curDeg = (curPct / 100) * 180;
+        arc.setAttribute('stroke-dashoffset', (100 - curPct).toFixed(2));
+        needle.setAttribute('transform', `rotate(${curDeg.toFixed(2)} ${cx} ${cy})`);
+        label.textContent = curPct.toFixed(1) + '%';
+        if (t < 1) requestAnimationFrame(tick);
+        else label.textContent = targetPct.toFixed(1) + '%';
+      }
+      requestAnimationFrame(tick);
+    }, 0.25);
+  });
+
+  // ===== 7. Staggered Entrance (cards, rows, CM cells) =====
+  const revealTargets = document.querySelectorAll('.card, .bento-main, .grid-feature .feature-card, .exp-divider, .callout');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries, obs) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          obs.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.05, rootMargin: '0px 0px -20px 0px' });
+    revealTargets.forEach((el, idx) => {
+      const rect = el.getBoundingClientRect();
+      el.classList.add('reveal');
+      if (rect.top < window.innerHeight - 10) {
+        setTimeout(() => { if (el.isConnected) el.classList.add('is-visible'); }, Math.min(idx * 55, 280));
+      } else {
+        io.observe(el);
+      }
+    });
+  }
+
+  document.querySelectorAll('table.data-table tbody tr').forEach((tr, i) => {
+    tr.style.animationDelay = Math.min(i * 28, 420) + 'ms';
+    tr.classList.add('row-enter');
+  });
+
+  document.querySelectorAll('.cm-grid').forEach(grid => {
+    const rows = grid.querySelectorAll('tbody tr');
+    rows.forEach(tr => {
+      tr.querySelectorAll('.cm-cell').forEach(cell => { cell.style.opacity = '0'; });
+    });
+    onEnterView(grid, () => {
+      rows.forEach((tr, r) => {
+        tr.querySelectorAll('.cm-cell').forEach((cell, c) => {
+          cell.style.opacity = '';
+          cell.style.animationDelay = (r * 55 + c * 40) + 'ms';
+          cell.classList.add('cm-pop');
+        });
+      });
+    }, 0.2);
+  });
+
+  // ===== 8. Prediction Probability Bars (scroll-triggered, 80 + i*110ms) =====
+  document.querySelectorAll('.pred-bar-fill[data-w]').forEach((bar, i) => {
+    bar.style.width = '0%';
+    const targetW = bar.dataset.w;
+    onEnterView(bar, () => {
+      setTimeout(() => {
+        if (bar.isConnected) bar.style.width = targetW;
+      }, 80 + i * 110);
+    }, 0.15);
+  });
+
+  // ===== 9. Interactive Donut Pills -> Click to filter /jelajah =====
+  document.querySelectorAll('.donut-pill').forEach(pill => {
+    const labelSpan = pill.querySelector('span:nth-child(2)');
+    if (!labelSpan) return;
+    const kat = labelSpan.textContent.trim();
+    pill.title = 'Klik untuk melihat berita kategori ' + kat;
+    pill.addEventListener('click', () => {
+      startProgress();
+      if (pageWrap) pageWrap.classList.add('page-leave');
+      setTimeout(() => { window.location.href = '/jelajah?kategori=' + encodeURIComponent(kat); }, 190);
+    });
+  });
+
+  // ===== 10. Interactive Confusion Matrix Cross-Highlight =====
+  document.querySelectorAll('.cm-grid').forEach(table => {
+    const colHeaders = Array.from(table.querySelectorAll('thead th'));
+    const rows = Array.from(table.querySelectorAll('tbody tr'));
+    const allCells = Array.from(table.querySelectorAll('.cm-cell'));
+    rows.forEach((tr) => {
+      const cells = Array.from(tr.querySelectorAll('.cm-cell'));
+      cells.forEach((td, cIdx) => {
+        td.addEventListener('mouseenter', () => {
+          allCells.forEach(c => { if (c !== td) c.classList.add('is-dim'); });
+          tr.querySelector('th')?.classList.add('cm-axis-active');
+          colHeaders[cIdx + 1]?.classList.add('cm-axis-active');
+        });
+        td.addEventListener('mouseleave', () => {
+          allCells.forEach(c => c.classList.remove('is-dim'));
+          tr.querySelector('th')?.classList.remove('cm-axis-active');
+          colHeaders[cIdx + 1]?.classList.remove('cm-axis-active');
+        });
+      });
+    });
+  });
+
+  // ===== 11. Plotly fallback (scroll-triggered Heatmap on /peta) =====
+  {% for g in grafik or [] %}
+  (function(f) {
+    const el = document.getElementById('g{{ loop.index }}');
+    if (!el || typeof Plotly === 'undefined') return;
+    el.classList.add('chart-anim-ready', 'chart-anim-heat');
+    onEnterView(el, () => {
+      Plotly.newPlot(el, f.data, f.layout, {responsive: true, displayModeBar: 'hover', displaylogo: false}).then(() => {
+        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('chart-anim-play')));
+      });
+    }, 0.18);
+  })({{ g|safe }});
+  {% endfor %}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
