@@ -48,8 +48,18 @@ print(df.urgensi.value_counts())
 _ner = None
 def ner(x):
     global _ner
-    _ner = _ner or pipeline('token-classification', model='cahya/bert-base-indonesian-NER', aggregation_strategy='first',
-               device=0 if device == 'cuda' else -1)
+    if _ner is None:
+        import torch as _torch
+        _orig_load = _torch.load
+        def _legacy_torch_load(*args, **kwargs):
+            kwargs.setdefault('weights_only', False)
+            return _orig_load(*args, **kwargs)
+        _torch.load = _legacy_torch_load
+        try:
+            _ner = pipeline('token-classification', model='cahya/bert-base-indonesian-NER', aggregation_strategy='first',
+                            device=0 if device == 'cuda' else -1)
+        finally:
+            _torch.load = _orig_load
     return _ner(x)
 STOP = set('yang dan di ke dari ini itu untuk dengan pada dalam akan juga tidak ada adalah sebagai oleh kata ujar karena bisa telah sudah atau para tersebut saat lebih'.split())
 
@@ -65,10 +75,13 @@ def ringkas(t, n=3):
 def rincian(id_berita):
     r = df[df.id == id_berita].iloc[0]
     aktor = []
-    for k in kalimat(r.teks)[:25]:
-        for e in ner(k[:1000]):
-            nama = k[e['start']:e['end']].strip(' .,')
-            if e['entity_group'] in ('ORG', 'NOR', 'PER') and len(nama) > 2 and nama not in aktor: aktor.append(nama)
+    try:
+        for k in kalimat(r.teks)[:25]:
+            for e in ner(k[:1000]):
+                nama = k[e['start']:e['end']].strip(' .,')
+                if e['entity_group'] in ('ORG', 'NOR', 'PER') and len(nama) > 2 and nama not in aktor: aktor.append(nama)
+    except Exception as exc:
+        print(f'[warn] NER failed for id={id_berita}: {exc}', flush=True)
     dampak = re.findall(r'(?i)\b\d[\d.,]*\s*(?:(?:ribu|juta|miliar)\s*)?(?:hektare|hektar|ha|ton|orang|jiwa|korban|rumah|kepala keluarga|ekor|meter kubik)\b', r.teks)
     return dict(label=r.label, urgensi=r.urgensi, ringkasan=ringkas(r.teks), lokasi=r.provinsi or 'tidak terdeteksi',
                 aktor=', '.join(aktor[:12]) or 'tidak terdeteksi', dampak=', '.join(dict.fromkeys(dampak)) or 'tidak disebutkan', url=r.url)
