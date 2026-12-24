@@ -53,24 +53,40 @@ class BiLSTM(nn.Module):
         h = h.masked_fill((ids == 0).unsqueeze(-1), -1e4)
         return self.fc(self.drop(h.max(1).values))
 
-print(f'[startup] Vocab built: {len(vocab)} tokens. Loading BiLSTM & IndoBERT...', flush=True)
+print(f'[startup] Vocab built: {len(vocab)} tokens. Loading BiLSTM...', flush=True)
 lstm = BiLSTM(); lstm.load_state_dict(torch.load(f'{DIR}/BiLSTM.pt', map_location=device)); lstm.to(device).eval()
+print('[startup] BiLSTM ready!', flush=True)
+
 NAMA = 'indobenchmark/indobert-base-p1'
 META_DIR = f'{DIR}/indobert_meta'
-if os.path.isdir(META_DIR) and os.path.exists(f'{META_DIR}/config.json'):
-    print(f'[startup] Loading IndoBERT tokenizer & config from local {META_DIR}', flush=True)
-    tok = AutoTokenizer.from_pretrained(META_DIR, local_files_only=True)
-    cfg = AutoConfig.from_pretrained(META_DIR, num_labels=5, local_files_only=True)
-    bert = AutoModelForSequenceClassification.from_config(cfg)
-else:
-    tok = AutoTokenizer.from_pretrained(NAMA)
-    if os.environ.get('SKIP_SANITY_CHECK') == '1':
-        cfg = AutoConfig.from_pretrained(NAMA, num_labels=5)
+tok = None
+bert = None
+
+def _load_bert():
+    global tok, bert
+    if tok is not None and bert is not None:
+        return tok, bert
+    if os.path.isdir(META_DIR) and os.path.exists(f'{META_DIR}/config.json'):
+        print(f'[startup] Loading IndoBERT tokenizer & config from local {META_DIR}', flush=True)
+        tok = AutoTokenizer.from_pretrained(META_DIR, local_files_only=True)
+        cfg = AutoConfig.from_pretrained(META_DIR, num_labels=5, local_files_only=True)
         bert = AutoModelForSequenceClassification.from_config(cfg)
     else:
-        bert = AutoModelForSequenceClassification.from_pretrained(NAMA, num_labels=5)
-bert.load_state_dict(torch.load(f'{DIR}/IndoBERT.pt', map_location=device)); bert.to(device).eval()
-print('[startup] BiLSTM & IndoBERT ready!', flush=True)
+        tok = AutoTokenizer.from_pretrained(NAMA)
+        if os.environ.get('SKIP_SANITY_CHECK') == '1':
+            cfg = AutoConfig.from_pretrained(NAMA, num_labels=5)
+            bert = AutoModelForSequenceClassification.from_config(cfg)
+        else:
+            bert = AutoModelForSequenceClassification.from_pretrained(NAMA, num_labels=5)
+    print('[startup] Loading IndoBERT.pt weights...', flush=True)
+    state = torch.load(f'{DIR}/IndoBERT.pt', map_location=device, mmap=True, weights_only=True)
+    bert.load_state_dict(state, assign=True)
+    bert.to(device).eval()
+    print('[startup] IndoBERT ready!', flush=True)
+    return tok, bert
+
+if os.environ.get('SKIP_SANITY_CHECK') != '1':
+    _load_bert()
 
 def ke_ids(t): return [vocab.get(w, 1) for w in t.split()[:300]] or [1]
 
@@ -90,6 +106,7 @@ def prediksi(teks):
     bersih = re.sub(r'\s+', ' ', SEMUA.sub(' ', (teks or '').lower())).strip()
     if len(bersih.split()) < 20: return {'Teks terlalu pendek': 1.0}, {'Teks terlalu pendek': 1.0}
     a = lstm(torch.tensor([ke_ids(bersih)]).to(device)).softmax(1)[0]
-    enc = tok(bersih, truncation=True, max_length=192, return_tensors='pt').to(device)
-    b = bert(**enc).logits.softmax(1)[0]
+    _tok, _bert = _load_bert()
+    enc = _tok(bersih, truncation=True, max_length=192, return_tensors='pt').to(device)
+    b = _bert(**enc).logits.softmax(1)[0]
     return dict(zip(LABELS, a.tolist())), dict(zip(LABELS, b.tolist()))
