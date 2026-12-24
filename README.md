@@ -130,9 +130,9 @@ Evaluasi dilakukan pada **9.052 sampel data uji** menggunakan metrik *Accuracy*,
 
 ## 5. Live Demo Link
 
-> **Live Demo:** `[TAMBAHKAN_LINK_DEPLOY_DI_SINI]` *(contoh: `https://sangeo-isu-lingkungan.onrender.com` atau URL Hugging Face Spaces / Railway / VPS)*
+> **Live Demo:** [https://ml-uap-wirsan-193-production.up.railway.app](https://ml-uap-wirsan-193-production.up.railway.app)
 
-*(Sementara belum di-deploy, aplikasi dapat dijalankan secara lokal mengikuti langkah pada bagian **2. Installation Steps**.)*
+*(Aplikasi di-deploy menggunakan Docker pada **Railway** dan aktif secara online.)*
 
 ---
 
