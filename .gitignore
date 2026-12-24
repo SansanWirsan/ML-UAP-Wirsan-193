@@ -20,4 +20,3 @@ flask_isu/data/IndoBERT.pt
 flask_isu/data/BiLSTM.pt
 flask_isu/data/berita_berlabel.csv
 flask_isu/data/tanggal.csv
-flask_isu/data/dashboard_tambahan.csv

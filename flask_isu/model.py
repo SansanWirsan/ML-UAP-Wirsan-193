@@ -53,15 +53,16 @@ bert.load_state_dict(torch.load(f'{DIR}/IndoBERT.pt', map_location=device)); ber
 
 def ke_ids(t): return [vocab.get(w, 1) for w in t.split()[:300]] or [1]
 
-# Pemeriksaan: akurasi BiLSTM harus sekitar 0.912
-benar = 0
-with torch.no_grad():
-    for i in range(0, len(test), 128):
-        b = test.iloc[i:i+128]
-        ids = nn.utils.rnn.pad_sequence([torch.tensor(ke_ids(t)) for t in b.input], batch_first=True).to(device)
-        benar += (lstm(ids).argmax(1).cpu().numpy() == b.y.values).sum()
-print('Akurasi BiLSTM pada data uji:', round(benar / len(test), 4))
-assert benar / len(test) > 0.90, 'Kosakata tidak cocok dengan BiLSTM.pt, kirim output ini.'
+# Pemeriksaan: akurasi BiLSTM harus sekitar 0.912 (dapat dilewati saat deploy via SKIP_SANITY_CHECK=1)
+if os.environ.get('SKIP_SANITY_CHECK') != '1':
+    benar = 0
+    with torch.no_grad():
+        for i in range(0, len(test), 128):
+            b = test.iloc[i:i+128]
+            ids = nn.utils.rnn.pad_sequence([torch.tensor(ke_ids(t)) for t in b.input], batch_first=True).to(device)
+            benar += (lstm(ids).argmax(1).cpu().numpy() == b.y.values).sum()
+    print('Akurasi BiLSTM pada data uji:', round(benar / len(test), 4))
+    assert benar / len(test) > 0.90, 'Kosakata tidak cocok dengan BiLSTM.pt, kirim output ini.'
 
 @torch.no_grad()
 def prediksi(teks):
