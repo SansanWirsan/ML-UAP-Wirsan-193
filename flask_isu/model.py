@@ -1,4 +1,4 @@
-import os, re
+import json, os, re
 from collections import Counter
 import pandas as pd, torch
 from torch import nn
@@ -27,14 +27,20 @@ def beri_label(teks):
         pos = [m.start() for m in p.finditer(t)]
         if pos: skor[k] = (len(pos) + 3 * sum(i < 200 for i in pos), -pos[0])
     return max(skor, key=skor.get) if skor else None
-# Kosakata BiLSTM dibangun ulang persis seperti saat training
-d = df.drop_duplicates('teks').copy()
-d['input'] = d.teks.str.lower().apply(lambda t: re.sub(r'\s+', ' ', SEMUA.sub(' ', t)).strip())
-d['y'] = d.label.map({k: i for i, k in enumerate(LABELS)})
-d = d.drop_duplicates('input')
-train, sisa = train_test_split(d, test_size=0.30, stratify=d.y, random_state=42)
-_, test = train_test_split(sisa, test_size=0.50, stratify=sisa.y, random_state=42)
-vocab = {w: i + 2 for i, (w, _) in enumerate(Counter(w for t in train.input for w in t.split()[:300]).most_common(40000))}
+VOCAB_CACHE = f'{DIR}/vocab.json'
+if os.environ.get('SKIP_SANITY_CHECK') == '1' and os.path.exists(VOCAB_CACHE):
+    with open(VOCAB_CACHE, encoding='utf-8') as _vf:
+        vocab = json.load(_vf)
+    test = None
+else:
+    # Kosakata BiLSTM dibangun ulang persis seperti saat training
+    d = df.drop_duplicates('teks').copy()
+    d['input'] = d.teks.str.lower().apply(lambda t: re.sub(r'\s+', ' ', SEMUA.sub(' ', t)).strip())
+    d['y'] = d.label.map({k: i for i, k in enumerate(LABELS)})
+    d = d.drop_duplicates('input')
+    train, sisa = train_test_split(d, test_size=0.30, stratify=d.y, random_state=42)
+    _, test = train_test_split(sisa, test_size=0.50, stratify=sisa.y, random_state=42)
+    vocab = {w: i + 2 for i, (w, _) in enumerate(Counter(w for t in train.input for w in t.split()[:300]).most_common(40000))}
 
 class BiLSTM(nn.Module):
     def __init__(self):
@@ -62,7 +68,7 @@ print('[startup] BiLSTM & IndoBERT ready!', flush=True)
 def ke_ids(t): return [vocab.get(w, 1) for w in t.split()[:300]] or [1]
 
 # Pemeriksaan: akurasi BiLSTM harus sekitar 0.912 (dapat dilewati saat deploy via SKIP_SANITY_CHECK=1)
-if os.environ.get('SKIP_SANITY_CHECK') != '1':
+if os.environ.get('SKIP_SANITY_CHECK') != '1' and test is not None:
     benar = 0
     with torch.no_grad():
         for i in range(0, len(test), 128):
