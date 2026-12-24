@@ -56,12 +56,19 @@ class BiLSTM(nn.Module):
 print(f'[startup] Vocab built: {len(vocab)} tokens. Loading BiLSTM & IndoBERT...', flush=True)
 lstm = BiLSTM(); lstm.load_state_dict(torch.load(f'{DIR}/BiLSTM.pt', map_location=device)); lstm.to(device).eval()
 NAMA = 'indobenchmark/indobert-base-p1'
-tok = AutoTokenizer.from_pretrained(NAMA)
-if os.environ.get('SKIP_SANITY_CHECK') == '1':
-    cfg = AutoConfig.from_pretrained(NAMA, num_labels=5)
+META_DIR = f'{DIR}/indobert_meta'
+if os.path.isdir(META_DIR) and os.path.exists(f'{META_DIR}/config.json'):
+    print(f'[startup] Loading IndoBERT tokenizer & config from local {META_DIR}', flush=True)
+    tok = AutoTokenizer.from_pretrained(META_DIR, local_files_only=True)
+    cfg = AutoConfig.from_pretrained(META_DIR, num_labels=5, local_files_only=True)
     bert = AutoModelForSequenceClassification.from_config(cfg)
 else:
-    bert = AutoModelForSequenceClassification.from_pretrained(NAMA, num_labels=5)
+    tok = AutoTokenizer.from_pretrained(NAMA)
+    if os.environ.get('SKIP_SANITY_CHECK') == '1':
+        cfg = AutoConfig.from_pretrained(NAMA, num_labels=5)
+        bert = AutoModelForSequenceClassification.from_config(cfg)
+    else:
+        bert = AutoModelForSequenceClassification.from_pretrained(NAMA, num_labels=5)
 bert.load_state_dict(torch.load(f'{DIR}/IndoBERT.pt', map_location=device)); bert.to(device).eval()
 print('[startup] BiLSTM & IndoBERT ready!', flush=True)
 
