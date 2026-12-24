@@ -3,11 +3,13 @@ from collections import Counter
 import pandas as pd, torch
 from torch import nn
 from sklearn.model_selection import train_test_split
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
+from transformers import AutoConfig, AutoTokenizer, AutoModelForSequenceClassification
 
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
+print(f'[startup] Loading dataset from {DIR}/berita_berlabel.csv ...', flush=True)
 df = pd.read_csv(f'{DIR}/berita_berlabel.csv')
+print(f'[startup] Dataset loaded: {len(df)} rows', flush=True)
 KATA = {
  'Pencemaran Lingkungan': r'pencemaran(?! nama baik)|polusi|polutan|tercemar|mencemari|kualitas udara|uji emisi|kerusakan lingkungan',
  'Sampah dan Limbah': r'sampah(?! masyarakat)|limbah|daur ulang',
@@ -45,11 +47,17 @@ class BiLSTM(nn.Module):
         h = h.masked_fill((ids == 0).unsqueeze(-1), -1e4)
         return self.fc(self.drop(h.max(1).values))
 
+print(f'[startup] Vocab built: {len(vocab)} tokens. Loading BiLSTM & IndoBERT...', flush=True)
 lstm = BiLSTM(); lstm.load_state_dict(torch.load(f'{DIR}/BiLSTM.pt', map_location=device)); lstm.to(device).eval()
 NAMA = 'indobenchmark/indobert-base-p1'
 tok = AutoTokenizer.from_pretrained(NAMA)
-bert = AutoModelForSequenceClassification.from_pretrained(NAMA, num_labels=5)
+if os.environ.get('SKIP_SANITY_CHECK') == '1':
+    cfg = AutoConfig.from_pretrained(NAMA, num_labels=5)
+    bert = AutoModelForSequenceClassification.from_config(cfg)
+else:
+    bert = AutoModelForSequenceClassification.from_pretrained(NAMA, num_labels=5)
 bert.load_state_dict(torch.load(f'{DIR}/IndoBERT.pt', map_location=device)); bert.to(device).eval()
+print('[startup] BiLSTM & IndoBERT ready!', flush=True)
 
 def ke_ids(t): return [vocab.get(w, 1) for w in t.split()[:300]] or [1]
 
