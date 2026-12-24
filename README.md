@@ -49,11 +49,14 @@ Pemberitaan media daring mengenai isu lingkungan di Indonesia (seperti pencemara
    ```
 
 4. **Siapkan file dataset dan bobot model**
-   Karena beberapa file berukuran besar (>100 MB, melebihi batas unggahan standar GitHub), letakkan file berikut secara manual ke dalam folder `flask_isu/data/`:
-   - `berita_berlabel.csv` (~152 MB) — Dataset berita berlabel
-   - `IndoBERT.pt` (~475 MB) — Checkpoint bobot IndoBERT hasil *fine-tuning*
-   - `BiLSTM.pt` (~20.5 MB) — Checkpoint bobot BiLSTM hasil pelatihan
-   - `tanggal.csv` *(opsional)* — Pemetaan tanggal terbit berita
+   Karena beberapa file berukuran besar (>100 MB, melebihi batas unggahan standar GitHub), unduh file berikut melalui Google Drive lalu letakkan di dalam folder `flask_isu/data/`:
+
+   | File | Ukuran | Link Unduh |
+   | :--- | :---: | :--- |
+   | `berita_berlabel.csv` | ~152 MB | [Download dari Google Drive](https://drive.google.com/file/d/1S-qzRUl2EVtvKb4tZqo2Q-bTINts5S7Q/view?usp=sharing) |
+   | `IndoBERT.pt` | ~475 MB | [Download dari Google Drive](https://drive.google.com/file/d/1OPn4GYQJfIb-VoroIyg-iT1WkVbxf9xu/view?usp=drive_link) |
+   | `BiLSTM.pt` | ~20.5 MB | [Download dari Google Drive](https://drive.google.com/file/d/1GV9av729_OyaR7-kRv7_cWCPl6yPEqVI/view?usp=drive_link) |
+   | `tanggal.csv` *(opsional)* | ~7.5 MB | Pemetaan tanggal terbit berita |
 
    > **Catatan:** File `provinsi.geojson` sudah disertakan di repositori, dan cache `dashboard_tambahan.csv` akan dibuat otomatis saat aplikasi pertama kali dijalankan.
 
