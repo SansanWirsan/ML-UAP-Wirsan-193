@@ -52,7 +52,7 @@ def ner(x):
         import torch as _torch
         _orig_load = _torch.load
         def _legacy_torch_load(*args, **kwargs):
-            kwargs.setdefault('weights_only', False)
+            kwargs['weights_only'] = False
             return _orig_load(*args, **kwargs)
         _torch.load = _legacy_torch_load
         try:
