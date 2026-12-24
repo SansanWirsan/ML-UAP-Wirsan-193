@@ -72,16 +72,37 @@ def ringkas(t, n=3):
     skor = [sum(frek[w] for w in set(re.findall(r'\w+', s.lower()))) / len(s.split()) ** 0.5 * (1.3 if i == 0 else 1) for i, s in enumerate(k)]
     return ' '.join(k[i] for i in sorted(np.argsort(skor)[-n:]))
 
+POLA_AKTOR = re.compile(
+    r'\b(?:'
+    r'(?:Kementerian|Dinas|Balai|Badan|Lembaga|Pemprov|Pemkab|Pemkot|Pemerintah\s+(?:Daerah|Provinsi|Kabupaten|Kota|Pusat)|'
+    r'Polres|Polda|Polsek|Kejaksaan|Pengadilan|Komisi|Universitas|Institut|Yayasan|Komunitas|PT|CV)\s+'
+    r'(?:[A-Z][A-Za-z0-9&.\-]*)(?:\s+[A-Z][A-Za-z0-9&.\-]*){0,3}'
+    r'|KLHK|BMKG|BNPB|BPBD|DLH|Walhi|Greenpeace|WWF|BRGM|KPK|DPR|DPRD|WHO|PBB'
+    r')\b'
+)
+
+def _ekstrak_aktor_ringan(teks):
+    hasil = []
+    for m in POLA_AKTOR.finditer(teks[:3500]):
+        nama = m.group(0).strip(' .,')
+        if len(nama) > 2 and nama not in hasil:
+            hasil.append(nama)
+    return hasil
+
 def rincian(id_berita):
     r = df[df.id == id_berita].iloc[0]
     aktor = []
-    try:
-        for k in kalimat(r.teks)[:25]:
-            for e in ner(k[:1000]):
-                nama = k[e['start']:e['end']].strip(' .,')
-                if e['entity_group'] in ('ORG', 'NOR', 'PER') and len(nama) > 2 and nama not in aktor: aktor.append(nama)
-    except Exception as exc:
-        print(f'[warn] NER failed for id={id_berita}: {exc}', flush=True)
+    if os.environ.get('SKIP_SANITY_CHECK') == '1':
+        aktor = _ekstrak_aktor_ringan(r.teks)
+    else:
+        try:
+            for k in kalimat(r.teks)[:25]:
+                for e in ner(k[:1000]):
+                    nama = k[e['start']:e['end']].strip(' .,')
+                    if e['entity_group'] in ('ORG', 'NOR', 'PER') and len(nama) > 2 and nama not in aktor: aktor.append(nama)
+        except Exception as exc:
+            print(f'[warn] NER failed for id={id_berita}: {exc}', flush=True)
+            aktor = _ekstrak_aktor_ringan(r.teks)
     dampak = re.findall(r'(?i)\b\d[\d.,]*\s*(?:(?:ribu|juta|miliar)\s*)?(?:hektare|hektar|ha|ton|orang|jiwa|korban|rumah|kepala keluarga|ekor|meter kubik)\b', r.teks)
     return dict(label=r.label, urgensi=r.urgensi, ringkasan=ringkas(r.teks), lokasi=r.provinsi or 'tidak terdeteksi',
                 aktor=', '.join(aktor[:12]) or 'tidak terdeteksi', dampak=', '.join(dict.fromkeys(dampak)) or 'tidak disebutkan', url=r.url)

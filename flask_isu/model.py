@@ -81,8 +81,11 @@ def _load_bert():
         else:
             bert = AutoModelForSequenceClassification.from_pretrained(NAMA, num_labels=5)
     print('[startup] Loading IndoBERT.pt weights...', flush=True)
+    import gc
     state = torch.load(f'{DIR}/IndoBERT.pt', map_location=device, mmap=True, weights_only=True)
     bert.load_state_dict(state, assign=True)
+    del state
+    gc.collect()
     bert.eval()
     print('[startup] IndoBERT ready!', flush=True)
     return tok, bert
