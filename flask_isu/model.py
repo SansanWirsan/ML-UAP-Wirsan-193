@@ -70,23 +70,21 @@ def _load_bert():
         print(f'[startup] Loading IndoBERT tokenizer & config from local {META_DIR}', flush=True)
         tok = AutoTokenizer.from_pretrained(META_DIR, local_files_only=True)
         cfg = AutoConfig.from_pretrained(META_DIR, num_labels=5, local_files_only=True)
-        with torch.device('meta'):
-            bert = AutoModelForSequenceClassification.from_config(cfg)
+        bert = AutoModelForSequenceClassification.from_config(cfg)
     else:
         tok = AutoTokenizer.from_pretrained(NAMA)
         if os.environ.get('SKIP_SANITY_CHECK') == '1':
             cfg = AutoConfig.from_pretrained(NAMA, num_labels=5)
-            with torch.device('meta'):
-                bert = AutoModelForSequenceClassification.from_config(cfg)
+            bert = AutoModelForSequenceClassification.from_config(cfg)
         else:
             bert = AutoModelForSequenceClassification.from_pretrained(NAMA, num_labels=5)
     print('[startup] Loading IndoBERT.pt weights...', flush=True)
     import gc
-    state = torch.load(f'{DIR}/IndoBERT.pt', map_location=device, mmap=True, weights_only=True)
-    bert.load_state_dict(state, assign=True)
+    state = torch.load(f'{DIR}/IndoBERT.pt', map_location=device, weights_only=False)
+    bert.load_state_dict(state)
     del state
     gc.collect()
-    bert.eval()
+    bert.to(device).eval()
     print('[startup] IndoBERT ready!', flush=True)
     return tok, bert
 

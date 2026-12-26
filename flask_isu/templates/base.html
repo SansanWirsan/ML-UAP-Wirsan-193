@@ -388,8 +388,6 @@
       if (submitBtn && form.method.toLowerCase() === 'post') {
         submitBtn.classList.add('btn-loading');
         submitBtn.innerHTML = '<span class="btn-spinner"></span><span>Memproses...</span>';
-        const skel = document.getElementById('predSkeleton');
-        if (skel) skel.hidden = false;
       }
     });
   });

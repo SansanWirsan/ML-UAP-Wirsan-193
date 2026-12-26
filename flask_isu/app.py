@@ -1,7 +1,9 @@
 import io
 import math
+import re
 import pandas as pd, plotly.express as px, plotly.graph_objects as go
 from flask import Flask, render_template, request, jsonify, send_file, send_from_directory, Response
+from markupsafe import escape, Markup
 from plotly.offline import get_plotlyjs
 import core
 import tambahan
@@ -210,6 +212,12 @@ def ringkasan():
         'rentang_tahun': rentang_tahun,
         'jumlah_bertanggal': len(tren_df),
     }
+    # Filter tahun dengan volume bermakna agar grafik tren fokus dan tidak didominasi garis datar 0
+    total_per_tahun = tren.groupby('tahun')['Berita'].sum()
+    tahun_aktif = sorted(total_per_tahun[total_per_tahun >= 20].index.tolist())
+    if not tahun_aktif:
+        tahun_aktif = sorted(tren['tahun'].unique().tolist())
+
     chart_ringkasan = {
         'donut': {
             'labels': jml['Kategori'].tolist(),
@@ -230,24 +238,24 @@ def ringkasan():
             ],
         },
         'tren': {
-            'labels': sorted(tren['tahun'].unique().tolist()),
+            'labels': tahun_aktif,
             'datasets': [
                 {
                     'label': k,
                     'data': [
                         int(tren[(tren.tahun == th) & (tren.label == k)]['Berita'].sum())
-                        for th in sorted(tren['tahun'].unique().tolist())
+                        for th in tahun_aktif
                     ],
                     'borderColor': WARNA_KATEGORI.get(k, '#4f46e5'),
-                    'backgroundColor': WARNA_KATEGORI.get(k, '#4f46e5') + '18',
-                    'tension': 0.38,
-                    'fill': True,
-                    'pointRadius': 4,
+                    'backgroundColor': WARNA_KATEGORI.get(k, '#4f46e5'),
+                    'tension': 0.36,
+                    'fill': False,
+                    'pointRadius': 3.5,
                     'pointHoverRadius': 6,
-                    'pointBackgroundColor': '#ffffff',
-                    'pointBorderColor': WARNA_KATEGORI.get(k, '#4f46e5'),
-                    'pointBorderWidth': 2.5,
-                    'borderWidth': 2.6,
+                    'pointBackgroundColor': WARNA_KATEGORI.get(k, '#4f46e5'),
+                    'pointBorderColor': '#ffffff',
+                    'pointBorderWidth': 1.5,
+                    'borderWidth': 2.5,
                 }
                 for k in kat_order
             ],
@@ -563,19 +571,55 @@ def peta():
                            top=ada.sort_values(ukuran, ascending=False).head(10)[['Provinsi', 'jumlah', 'kritis', 'indeks']].fillna('-').values.tolist(),
                            grafik=[])
 
+def _buat_cuplikan(teks, kata_list, panjang=150):
+    teks = str(teks or '').strip()
+    if not kata_list:
+        potong = teks[:panjang]
+        return escape(potong + ('…' if len(teks) > panjang else ''))
+    # Cari kemunculan pertama dari kata kunci untuk memusatkan cuplikan
+    teks_low = teks.lower()
+    posisi = -1
+    for k in kata_list:
+        idx = teks_low.find(k.lower())
+        if idx != -1 and (posisi == -1 or idx < posisi):
+            posisi = idx
+    if posisi == -1 or posisi < 45:
+        awal, akhir = 0, panjang
+    else:
+        awal = max(0, posisi - 50)
+        akhir = min(len(teks), awal + panjang)
+        if awal > 0:
+            spasi = teks.find(' ', awal)
+            if spasi != -1 and spasi < posisi:
+                awal = spasi + 1
+    potong = teks[awal:akhir]
+    if awal > 0:
+        potong = '…' + potong
+    if akhir < len(teks):
+        potong = potong + '…'
+    aman = str(escape(potong))
+    pola = re.compile(r'(' + '|'.join(re.escape(k) for k in sorted(kata_list, key=len, reverse=True)) + r')', re.I)
+    return Markup(pola.sub(r'<mark class="kw-hit">\1</mark>', aman))
+
 @app.route('/jelajah')
 def jelajah():
+    cari = request.args.get('cari', '').strip()
+    kata_list = [k for k in cari.split() if k]
     x = per_tahun(core.saring(*ambil()))
     per_hal = 50
     total = len(x)
     total_hal = max(math.ceil(total / per_hal), 1)
     hal = min(max(request.args.get('hal', 1, type=int), 1), total_hal)
     q = {k: v for k, v in request.args.items() if k != 'hal'}
-    aktif = sum(1 for k in ('kategori', 'sumber', 'provinsi', 'urgensi', 'tahun') if q.get(k) and q.get(k) != SEMUA_PIL) + (1 if q.get('cari', '').strip() else 0)
-    return render_template('jelajah.html', pil=core.PILIHAN, q=q, hal=hal, total=total, total_hal=total_hal,
+    aktif = sum(1 for k in ('kategori', 'sumber', 'provinsi', 'urgensi', 'tahun') if q.get(k) and q.get(k) != SEMUA_PIL) + (1 if cari else 0)
+    slice_df = x.iloc[(hal - 1) * per_hal:hal * per_hal].copy()
+    baris = slice_df.to_dict('records')
+    for r in baris:
+        r['cuplikan'] = _buat_cuplikan(r.get('teks', ''), kata_list, panjang=150)
+    return render_template('jelajah.html', pil=core.PILIHAN, q=q, cari=cari, hal=hal, total=total, total_hal=total_hal,
                            mulai=(hal - 1) * per_hal + 1 if total else 0,
                            akhir=min(hal * per_hal, total), aktif=aktif,
-                           baris=x.iloc[(hal - 1) * per_hal:hal * per_hal].assign(judul=lambda d: d.teks.str[:120]).to_dict('records'))
+                           baris=baris)
 
 @app.route('/unduh')
 def unduh():

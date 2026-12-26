@@ -39,7 +39,10 @@
 
     <div class="field">
       <label for="f-cari">Kata Kunci</label>
-      <input id="f-cari" type="search" name="cari" placeholder="Ketik lalu tekan Enter..." value="{{ q.get('cari', '') }}">
+      <div class="kw-input-group">
+        <input id="f-cari" type="search" name="cari" placeholder="Misal: banjir riau, limbah..." value="{{ cari }}">
+        <button type="submit" class="btn btn-primary btn-sm" title="Cari berita">Cari</button>
+      </div>
     </div>
 
     <div class="filter-actions">
@@ -54,7 +57,8 @@
   <div class="toolbar">
     <div class="toolbar-info">
       Menampilkan <strong>{{ "{:,}".format(mulai) }}–{{ "{:,}".format(akhir) }}</strong> dari <strong>{{ "{:,}".format(total) }}</strong> berita
-      <span style="color:var(--text-muted);"> · Klik salah satu baris untuk memuat ringkasan, aktor, &amp; angka dampak (NER).</span>
+      {% if cari %}<span class="kw-active-pill">Kata kunci: “{{ cari }}”</span>{% endif %}
+      <span style="color:var(--text-muted);"> · Klik salah satu baris untuk memuat ringkasan, aktor, &amp; angka dampak.</span>
     </div>
     <a class="btn btn-secondary btn-sm" href="{{ url_for('unduh', **q) }}">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -80,7 +84,7 @@
       <tbody>
         {% for r in baris %}
         <tr class="klik" data-id="{{ r.id }}" title="Klik untuk melihat rincian berita">
-          <td class="cell-title">{{ r.judul }}{% if r.judul|length >= 120 %}…{% endif %}</td>
+          <td class="cell-title">{{ r.cuplikan }}</td>
           <td><span class="badge badge-neutral">{{ r.label }}</span></td>
           <td>
             <span class="badge badge-{{ r.urgensi|lower }}">{{ r.urgensi }}</span>

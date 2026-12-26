@@ -127,5 +127,10 @@ def saring(kat, sumber, prov, urg, cari=''):
     if sumber != SEMUA_PIL: x = x[x.sumber == sumber]
     if prov != SEMUA_PIL: x = x[x.provinsi.str.split('; ').map(lambda l: prov in l)]
     if urg != SEMUA_PIL: x = x[x.urgensi == urg]
-    if cari: x = x[x.teks.str.contains(cari, case=False, regex=False)]
+    cari = (cari or '').strip()
+    if cari:
+        # Mendukung pencarian multi-kata (setiap kata harus muncul dalam teks, tidak sensitif huruf besar/kecil)
+        kata_list = [k for k in cari.split() if k]
+        for k in kata_list:
+            x = x[x.teks.str.contains(k, case=False, regex=False, na=False)]
     return x

@@ -56,6 +56,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -2724,4 +2728,36 @@ table.data-table tbody tr.klik {
 .hm-legend-note {
   font-weight: 500;
   margin-left: 4px;
+}
+
+/* 12. Keyword Search Highlight & Input Group */
+.kw-input-group {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.kw-input-group input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.kw-active-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+mark.kw-hit {
+  background: #fef08a;
+  color: #16192c;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-weight: 700;
 }
