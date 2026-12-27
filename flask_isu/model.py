@@ -66,25 +66,49 @@ def _load_bert():
     global tok, bert
     if tok is not None and bert is not None:
         return tok, bert
+    import gc
     if os.path.isdir(META_DIR) and os.path.exists(f'{META_DIR}/config.json'):
         print(f'[startup] Loading IndoBERT tokenizer & config from local {META_DIR}', flush=True)
         tok = AutoTokenizer.from_pretrained(META_DIR, local_files_only=True)
         cfg = AutoConfig.from_pretrained(META_DIR, num_labels=5, local_files_only=True)
-        bert = AutoModelForSequenceClassification.from_config(cfg)
     else:
         tok = AutoTokenizer.from_pretrained(NAMA)
-        if os.environ.get('SKIP_SANITY_CHECK') == '1':
-            cfg = AutoConfig.from_pretrained(NAMA, num_labels=5)
-            bert = AutoModelForSequenceClassification.from_config(cfg)
+        cfg = AutoConfig.from_pretrained(NAMA, num_labels=5)
+    # Alokasikan kerangka di meta device (0 byte RAM) agar aman dari OOM di cloud
+    with torch.device('meta'):
+        bert = AutoModelForSequenceClassification.from_config(cfg)
+    print('[startup] Loading IndoBERT.pt weights (mmap)...', flush=True)
+    state = torch.load(f'{DIR}/IndoBERT.pt', map_location=device, mmap=True, weights_only=True)
+    bert.load_state_dict(state, assign=True)
+    # Materialisasi non-persistent buffers yang tertinggal di meta device (penyebab nan% sebelumnya)
+    for buf_name, buf in list(bert.named_buffers()):
+        if not buf.is_meta:
+            continue
+        parts = buf_name.split('.')
+        mod = bert
+        for p in parts[:-1]:
+            mod = getattr(mod, p)
+        if parts[-1] == 'position_ids':
+            mod.register_buffer(
+                'position_ids',
+                torch.arange(cfg.max_position_embeddings, dtype=torch.long, device=device).expand((1, -1)),
+                persistent=False,
+            )
+        elif parts[-1] == 'token_type_ids':
+            mod.register_buffer(
+                'token_type_ids',
+                torch.zeros((1, cfg.max_position_embeddings), dtype=torch.long, device=device),
+                persistent=False,
+            )
         else:
-            bert = AutoModelForSequenceClassification.from_pretrained(NAMA, num_labels=5)
-    print('[startup] Loading IndoBERT.pt weights...', flush=True)
-    import gc
-    state = torch.load(f'{DIR}/IndoBERT.pt', map_location=device, weights_only=False)
-    bert.load_state_dict(state)
+            mod.register_buffer(
+                parts[-1],
+                torch.zeros(buf.shape, dtype=buf.dtype, device=device),
+                persistent=False,
+            )
     del state
     gc.collect()
-    bert.to(device).eval()
+    bert.eval()
     print('[startup] IndoBERT ready!', flush=True)
     return tok, bert
 
