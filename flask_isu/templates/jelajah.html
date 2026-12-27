@@ -41,7 +41,11 @@
       <label for="f-cari">Kata Kunci</label>
       <div class="kw-input-group">
         <input id="f-cari" type="search" name="cari" placeholder="Misal: banjir riau, limbah..." value="{{ cari }}">
-        <button type="submit" class="btn btn-primary btn-sm" title="Cari berita">Cari</button>
+        <button type="submit" class="btn btn-primary kw-search-btn" title="Cari berita" aria-label="Cari berita">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+        </button>
       </div>
     </div>
 
