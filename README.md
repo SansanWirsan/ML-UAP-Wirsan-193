@@ -130,7 +130,7 @@ Evaluasi dilakukan pada **9.052 sampel data uji** menggunakan metrik *Accuracy*,
 
 ## 5. Live Demo Link
 
-> **Live Demo:** [https://ml-uap-wirsan-193-production.up.railway.app](https://ml-uap-wirsan-193-production.up.railway.app)
+> **Live Demo:** [https://sangeo.up.railway.app](https://sangeo.up.railway.app)
 
 *(Aplikasi di-deploy menggunakan Docker pada **Railway** dan aktif secara online.)*
 
